@@ -127,6 +127,15 @@ public class SqlBenchmarkService {
         return new BenchmarkReport(totalRows == null ? 0 : totalRows, targetAccount, before, after, speedup);
     }
 
+    public int countTunedRows() {
+        try {
+            Integer c = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM billing_notices_tuned", Integer.class);
+            return c == null ? 0 : c;
+        } catch (Exception ex) {
+            return 0;
+        }
+    }
+
     private QueryResult measure(String label, String sql, String targetAccount, int limit, int iterations) {
         String plan = explain(sql, targetAccount, limit);
         List<Map<String, Object>> rows = List.of();

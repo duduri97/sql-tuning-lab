@@ -12,24 +12,27 @@ class SqlTuningBenchmarkTest {
     @Autowired
     private SqlBenchmarkService benchmarkService;
 
+    @Autowired
+    private BenchmarkController benchmarkController;
+
     @Test
     void compositeIndexAndSargableQueryOutperformsFullScan() {
         benchmarkService.initializeAndSeed(50_000);
 
         SqlBenchmarkService.BenchmarkReport report = benchmarkService.runComparison("ACC-00001", 20);
 
-        System.out.println("=== SQL TUNING BENCHMARK REPORT ===");
-        System.out.println("Seeded rows : " + report.totalSeededRows());
-        System.out.println("BEFORE      : " + report.before().elapsedMs() + " ms | rows=" + report.before().rowCount());
-        System.out.println("BEFORE PLAN : " + report.before().executionPlan().replace("\n", " | "));
-        System.out.println("AFTER       : " + report.after().elapsedMs() + " ms | rows=" + report.after().rowCount());
-        System.out.println("AFTER PLAN  : " + report.after().executionPlan().replace("\n", " | "));
-        System.out.println("SPEEDUP     : " + report.speedupFactor() + "x");
-
         assertThat(report.before().rowCount()).isEqualTo(20);
         assertThat(report.after().rowCount()).isEqualTo(20);
         assertThat(report.after().sampleIds()).isEqualTo(report.before().sampleIds());
         assertThat(report.before().executionPlan().toLowerCase()).contains("tablescan");
         assertThat(report.after().executionPlan().toUpperCase()).contains("IDX_TUNED_ACCT_STATUS_SENT");
+
+        var history = benchmarkController.equipHistory("EQ-01-0001");
+        assertThat(history.get("usesCompositeIndex")).isEqualTo(true);
+
+        var ack1 = benchmarkController.acknowledgeAlarm("EQ-01-0001", "PESSIMISTIC");
+        var ack2 = benchmarkController.acknowledgeAlarm("EQ-01-0001", "OPTIMISTIC");
+        assertThat(ack1.get("ackCount")).isEqualTo(1L);
+        assertThat(ack2.get("ackCount")).isEqualTo(2L);
     }
 }

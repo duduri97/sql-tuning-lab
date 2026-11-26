@@ -19,10 +19,16 @@ public class ConcurrencyControlService {
         this.txTemplate = new TransactionTemplate(transactionManager);
     }
 
-    @Transactional
-    public BillingAccount createAccount(String accountNo, long initialBalance) {
+    public synchronized BillingAccount createAccount(String accountNo, long initialBalance) {
+        return txTemplate.execute(status -> repository.findByAccountNo(accountNo)
+                .orElseGet(() -> repository.saveAndFlush(new BillingAccount(accountNo, initialBalance))));
+    }
+
+    @Transactional(readOnly = true)
+    public long getAccountBalanceOrZero(String accountNo) {
         return repository.findByAccountNo(accountNo)
-                .orElseGet(() -> repository.save(new BillingAccount(accountNo, initialBalance)));
+                .map(BillingAccount::getBalance)
+                .orElse(0L);
     }
 
     /**
