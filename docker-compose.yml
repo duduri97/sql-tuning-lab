@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sql-tuning-postgres
+    environment:
+      POSTGRES_DB: tuningdb
+      POSTGRES_USER: tuning
+      POSTGRES_PASSWORD: ${DB_PASS:-tuning1234}
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tuning -d tuningdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
