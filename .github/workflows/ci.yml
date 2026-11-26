@@ -17,4 +17,4 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Run SQL tuning & concurrency tests
-        run: ./mvnw -B test
+        run: chmod +x mvnw && ./mvnw -B test
