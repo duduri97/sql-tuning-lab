@@ -39,3 +39,4 @@ flowchart LR
 | `GET` | `/api/v1/benchmark/equip-history?equipId=EQ-01-0001` | 설비별 대용량 이력 Full Scan vs Composite Index 비교 |
 | `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
 | `GET` | `/api/v1/benchmark/run?accountNo=ACC-00001&limit=20` | 상세 실행 계획(`EXPLAIN`) 포함 벤치마크 리포트 |
+| `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **원본 적재 → 다차원 롤업 선집계 → 75% 노이즈 상세 행 프루닝** 시뮬레이션 |

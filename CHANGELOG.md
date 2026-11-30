@@ -2,6 +2,11 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.1.0] - 2026-11-30
+
+### Added
+- `LogArchivePruningService` & `POST /api/v1/log-archive/simulate`: single-transaction **Insert → Multi-Dimensional Daily Rollup (`TOTAL·HOUR·ENDPOINT·LAYER`) → 75% Noisy Detail Prune** storage optimization lab with `ReentrantLock` concurrency serialization and JUnit idempotency verification.
+
 ## [1.0.0] - 2026-11-26
 
 ### Added
