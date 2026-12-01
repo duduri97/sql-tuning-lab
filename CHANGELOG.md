@@ -2,6 +2,13 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.5.0] - 2026-12-01
+
+### Added
+- **Linearizable Hot + Cold Watermark Query Combiner** (`HotColdHybridCombinerService`, `POST /api/v1/benchmark/hybrid-combiner`): seals immutable generation buckets and atomically advances `hybrid_flush_watermark` inside the Cold DB rollup transaction, guaranteeing zero double-counting and zero boundary gaps under concurrent ingestion + flushes.
+- **Pooler-Safe Distributed Batch Lock Lab** (`DistributedBatchLockService`, `POST /api/v1/benchmark/advisory-lock`): enforces `1 Winner / (N-1) Skipped` batch execution across contending nodes via PostgreSQL transaction-scoped `pg_try_advisory_xact_lock(bigint)` (with atomic H2 claim fallback and rollback recovery verification).
+- **CI Modernization**: upgraded GitHub Actions (`actions/checkout@v6`, `actions/setup-java@v5`) and switched to runner `mvn -B` to eliminate wrapper download flakiness.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added

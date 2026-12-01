@@ -1,5 +1,7 @@
 package io.github.duduri97.sqltuning.billing;
 
+import io.github.duduri97.sqltuning.archive.DistributedBatchLockService;
+import io.github.duduri97.sqltuning.archive.HotColdHybridCombinerService;
 import io.github.duduri97.sqltuning.isolation.PoolerIsolationLabService;
 import io.github.duduri97.sqltuning.spatial.SpatialIndexBenchmarkService;
 import org.springframework.web.bind.annotation.*;
@@ -15,16 +17,22 @@ public class BenchmarkController {
     private final ConcurrencyControlService concurrencyService;
     private final SpatialIndexBenchmarkService spatialBenchmarkService;
     private final PoolerIsolationLabService isolationLabService;
+    private final HotColdHybridCombinerService hybridCombinerService;
+    private final DistributedBatchLockService batchLockService;
 
     public BenchmarkController(
             SqlBenchmarkService benchmarkService,
             ConcurrencyControlService concurrencyService,
             SpatialIndexBenchmarkService spatialBenchmarkService,
-            PoolerIsolationLabService isolationLabService) {
+            PoolerIsolationLabService isolationLabService,
+            HotColdHybridCombinerService hybridCombinerService,
+            DistributedBatchLockService batchLockService) {
         this.benchmarkService = benchmarkService;
         this.concurrencyService = concurrencyService;
         this.spatialBenchmarkService = spatialBenchmarkService;
         this.isolationLabService = isolationLabService;
+        this.hybridCombinerService = hybridCombinerService;
+        this.batchLockService = batchLockService;
     }
 
     @GetMapping("/health")
@@ -69,6 +77,19 @@ public class BenchmarkController {
     public PoolerIsolationLabService.IsolationLabReport isolation(
             @RequestParam(defaultValue = "16") int rounds) {
         return isolationLabService.runIsolationPoolSafetyBenchmark(rounds);
+    }
+
+    @PostMapping("/hybrid-combiner")
+    public HotColdHybridCombinerService.HybridContentionBenchmarkReport hybridCombiner(
+            @RequestParam(defaultValue = "12000") int events) {
+        return hybridCombinerService.runContentionVerification(events);
+    }
+
+    @PostMapping("/advisory-lock")
+    public DistributedBatchLockService.DistributedLockReport advisoryLock(
+            @RequestParam(defaultValue = "DAILY_ROLLUP_BACKFILL") String jobName,
+            @RequestParam(defaultValue = "8") int workers) {
+        return batchLockService.simulateMultiInstanceContention(jobName, workers);
     }
 
     /**
