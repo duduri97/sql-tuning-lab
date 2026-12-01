@@ -1,5 +1,6 @@
 package io.github.duduri97.sqltuning.billing;
 
+import io.github.duduri97.sqltuning.isolation.PoolerIsolationLabService;
 import io.github.duduri97.sqltuning.spatial.SpatialIndexBenchmarkService;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,14 +14,17 @@ public class BenchmarkController {
     private final SqlBenchmarkService benchmarkService;
     private final ConcurrencyControlService concurrencyService;
     private final SpatialIndexBenchmarkService spatialBenchmarkService;
+    private final PoolerIsolationLabService isolationLabService;
 
     public BenchmarkController(
             SqlBenchmarkService benchmarkService,
             ConcurrencyControlService concurrencyService,
-            SpatialIndexBenchmarkService spatialBenchmarkService) {
+            SpatialIndexBenchmarkService spatialBenchmarkService,
+            PoolerIsolationLabService isolationLabService) {
         this.benchmarkService = benchmarkService;
         this.concurrencyService = concurrencyService;
         this.spatialBenchmarkService = spatialBenchmarkService;
+        this.isolationLabService = isolationLabService;
     }
 
     @GetMapping("/health")
@@ -59,6 +63,12 @@ public class BenchmarkController {
             @RequestParam(defaultValue = "37.5665") double lat,
             @RequestParam(defaultValue = "3000") double radiusMeters) {
         return spatialBenchmarkService.runRadiusBenchmark(lon, lat, radiusMeters);
+    }
+
+    @GetMapping("/isolation")
+    public PoolerIsolationLabService.IsolationLabReport isolation(
+            @RequestParam(defaultValue = "16") int rounds) {
+        return isolationLabService.runIsolationPoolSafetyBenchmark(rounds);
     }
 
     /**

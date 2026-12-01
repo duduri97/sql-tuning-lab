@@ -2,6 +2,11 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.3.0] - 2026-12-01
+
+### Added
+- **Connection-Pooler-Safe Transaction Isolation Lab** (`PoolerIsolationLabService` & `GET /api/v1/benchmark/isolation`): reproduces raw SQL session isolation leakage bypassing `HikariProxyConnection` dirty-bit tracking (`SET SESSION CHARACTERISTICS ...`) in an isolated sandbox pool, and verifies zero connection contamination across concurrent workers, rollback restoration, and MVCC repeatable-read snapshot consistency using scoped `TransactionTemplate`.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

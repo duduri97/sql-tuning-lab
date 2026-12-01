@@ -2,29 +2,28 @@
 
 [![CI](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml)
 
-대용량 이력 조회 **SQL 튜닝(`EXPLAIN` 실행 계획 비교)**과 **동시 수정 제어(낙관적 락 / 비관적 락)**를 합성 데이터로 재현·검증하는 Spring Boot 벤치마크 랩입니다.
+대용량 이력 조회 **SQL 튜닝(`EXPLAIN` 실행 계획 비교 · Keyset 커서 · 2단계 공간 인덱스)**과 **동시 수정 제어(낙관적·비관적 락)**, 그리고 **커넥션 풀러 환경 트랜잭션 격리수준 안전 제어**를 합성 데이터로 재현·검증하는 Spring Boot 벤치마크 랩입니다.
 
-## 3-Repo 생태계 내 역할
+## 4-Repo 생태계 내 역할
 
-단독 벤치마크 실행은 물론, [realtime-3d-twin](https://github.com/duduri97/realtime-3d-twin) · [spatial-openapi-sdk](https://github.com/duduri97/spatial-openapi-sdk)와 함께 실행하면 **3D 관제 화면에서 클릭한 알람 설비의 대용량 이력 조회 속도(Full Scan vs Composite Index) 비교 및 동시 알람 조치(ACK) 락 제어 백엔드**로 동작합니다.
+단독 벤치마크 실행은 물론, [realtime-3d-twin](https://github.com/duduri97/realtime-3d-twin) · [spatial-openapi-sdk](https://github.com/duduri97/spatial-openapi-sdk)와 함께 실행하면 **3D 관제 화면에서 클릭한 알람 설비의 대용량 이력 조회 속도(Full Scan vs Composite Index) 비교, 75% 로그 프루닝 시뮬레이션 및 동시 알람 조치(ACK) 락 제어 백엔드**로 동작합니다.
 
 ```mermaid
 flowchart LR
-    A["BEFORE\n인덱스 없음 + LOWER(status)\n+ SUBSTRING(billing_month)\n→ Full Table Scan"] -->|"복합 인덱스 + Sargable 범위 조건"| B["AFTER\n(account_no, status, sent_at DESC, id DESC)\n→ Index Range Scan"]
+    A["BEFORE\n비-Sargable Full Scan · Deep OFFSET\n· 세션 SQL 격리수준 오염"] -->|"복합/공간 인덱스 · Keyset 커서 · 트랜잭션 범위 격리"| B["AFTER\nIndex Range Scan · O(log N) Seek\n· 풀 오염 0건 보장"]
 ```
 
 ## 핵심 설계 포인트
 
-1. **SQL 튜닝 Before vs After**: 조건 컬럼 함수 가공(`LOWER`, `SUBSTRING`)을 제거하고 복합 인덱스 + Sargable 범위 조건으로 전환해 실행 계획 수준에서 인덱스 스캔을 검증합니다.
-2. **동시 수정 제어 (Lost Update 방지)**:
-   - **비관적 락 (`SELECT ... FOR UPDATE`)**: 다중 관제사의 동시 알람 ACK 요청 시 갱신 손실 0건 보장
-   - **낙관적 락 (`@Version` + `TransactionTemplate` 재시도)**: 독립 트랜잭션 재시도로 버전 충돌을 안전하게 흡수
-3. **서버 기동 시 자동 시딩**: 기동 즉시 기본 30,000건 합성 이력을 자동 적재해 프론트엔드 연동 테스트가 바로 가능합니다.
+1. **SQL 튜닝 & Keyset 커서 & 공간 인덱스**: 조건 컬럼 함수 가공(`LOWER`, `SUBSTRING`) 제거 및 복합 인덱스 전환, `Deep OFFSET` 대비 `(sent_at, id) < (?, ?)` 커서 페이징, 2단계 BBox 공간 인덱스(`idx_spatial_lon_lat`)를 `EXPLAIN` 실행 계획으로 검증합니다.
+2. **커넥션 풀러 격리수준 오염 방지 (`v1.3.0`)**: 네이티브 세션 SQL(`SET SESSION CHARACTERISTICS ...`)이 `HikariProxyConnection`의 `DIRTY_BIT_ISOLATION` 추적을 우회해 후속 요청을 오염시키는 현상을 격리 재현하고, 트랜잭션 범위 격리(`TransactionTemplate`)로 롤백 포함 오염 **0건** 및 `REPEATABLE_READ` 스냅샷 일관성을 검증합니다.
+3. **동시 수정 제어 (Lost Update 방지)**: 비관적 락(`SELECT ... FOR UPDATE`)과 낙관적 락(`@Version` + `TransactionTemplate` 재시도)으로 멀티스레드 알람 ACK 갱신 손실 0건을 보장합니다.
+4. **75% 상세 로그 프루닝 아카이버**: 단일 트랜잭션 내 다차원 롤업 선집계 후 노이즈 상세 행 75%를 즉시 삭제합니다.
 
 ## 빠른 실행
 
 ```bash
-# 합성 데이터 시딩 + EXPLAIN 비교 + 멀티스레드 동시성 테스트
+# 합성 데이터 시딩 + EXPLAIN 비교 + 멀티스레드 락 + 풀러 격리수준 테스트
 ./mvnw test
 
 # 로컬 실행 (:8081, 기동 시 30,000건 자동 시딩)
@@ -36,9 +35,10 @@ flowchart LR
 | Method | Path | 설명 |
 |---|---|---|
 | `GET` | `/api/v1/benchmark/health` | 서비스 상태 및 현재 시딩 행 수 확인 (`realtime-3d-twin` 자동 감지용) |
-| `GET` | `/api/v1/benchmark/equip-history?equipId=EQ-01-0001` | 설비별 대용량 이력 Full Scan vs Composite Index 비교 |
-| `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
-| `GET` | `/api/v1/benchmark/run?accountNo=ACC-00001&limit=20` | 상세 실행 계획(`EXPLAIN`) 포함 벤치마크 리포트 |
-| `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **원본 적재 → 다차원 롤업 선집계 → 75% 노이즈 상세 행 프루닝** 시뮬레이션 |
-| `GET` | `/api/v1/benchmark/pagination?deepOffset=12000&limit=20` | **Deep `OFFSET` vs Keyset Cursor `(sent_at, id) < (?, ?)`** 실행 계획 및 응답시간 비교 |
+| `GET` | `/api/v1/benchmark/run?accountNo=ACC-00001&limit=20` | Full Scan vs 복합 인덱스 실행 계획(`EXPLAIN`) 벤치마크 |
+| `GET` | `/api/v1/benchmark/pagination?deepOffset=12000&limit=20` | **Deep `OFFSET` vs Keyset Cursor `(sent_at, id) < (?, ?)`** 비교 |
 | `GET` | `/api/v1/benchmark/spatial?lon=126.9780&lat=37.5665&radiusMeters=3000` | **전체 좌표 Haversine 스캔 vs 2단계 BBox 공간 인덱스(`idx_spatial_lon_lat`)** 비교 |
+| `GET` | `/api/v1/benchmark/isolation?rounds=16` | **커넥션 풀 세션 격리수준 오염 재현 vs 트랜잭션 범위 안전 복원·스냅샷 검증 (`v1.3.0`)** |
+| `GET` | `/api/v1/benchmark/equip-history?equipId=EQ-01-0001` | 설비별 대용량 이력 조회 속도 및 누적 ACK 상태 조회 |
+| `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
+| `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **다차원 롤업 선집계 + 75% 상세 행 프루닝** 시뮬레이션 |
