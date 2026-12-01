@@ -105,6 +105,12 @@ public class SqlBenchmarkService {
                 batch.clear();
             }
         }
+        try {
+            jdbcTemplate.execute("ANALYZE billing_notices_raw");
+            jdbcTemplate.execute("ANALYZE billing_notices_tuned");
+        } catch (Exception ignored) {
+            // H2 ignores or uses ANALYZE; safe best-effort statistics refresh for PostgreSQL planner
+        }
     }
 
     public BenchmarkReport runComparison(String targetAccount, int limit) {
@@ -192,16 +198,16 @@ public class SqlBenchmarkService {
                     SELECT id, account_no, billing_month, status, amount, sent_at
                     FROM billing_notices_tuned
                     WHERE status = 'SENT'
-                      AND (sent_at < ? OR (sent_at = ? AND id < ?))
+                      AND (sent_at, id) < (?, ?)
                     ORDER BY sent_at DESC, id DESC
                     LIMIT ?
                     """;
 
             jdbcTemplate.queryForList(offsetSql, safeLimit, safeOffset);
-            jdbcTemplate.queryForList(keysetSql, cursorSentAt, cursorSentAt, cursorId, safeLimit);
+            jdbcTemplate.queryForList(keysetSql, cursorSentAt, cursorId, safeLimit);
 
             QueryResult before = measureVarArgs("BEFORE (Deep OFFSET " + safeOffset + ")", offsetSql, 5, safeLimit, safeOffset);
-            QueryResult after = measureVarArgs("AFTER (Keyset Cursor Seek)", keysetSql, 5, cursorSentAt, cursorSentAt, cursorId, safeLimit);
+            QueryResult after = measureVarArgs("AFTER (Keyset Cursor Seek)", keysetSql, 5, cursorSentAt, cursorId, safeLimit);
 
             Integer totalRows = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM billing_notices_tuned", Integer.class);
             double speedup = after.elapsedMs() > 0 ? Math.round((before.elapsedMs() / after.elapsedMs()) * 10.0) / 10.0 : 1.0;

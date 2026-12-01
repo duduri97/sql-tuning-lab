@@ -24,7 +24,7 @@ class SqlTuningBenchmarkTest {
         assertThat(report.before().rowCount()).isEqualTo(20);
         assertThat(report.after().rowCount()).isEqualTo(20);
         assertThat(report.after().sampleIds()).isEqualTo(report.before().sampleIds());
-        assertThat(report.before().executionPlan().toLowerCase()).contains("tablescan");
+        assertThat(report.before().executionPlan().toLowerCase()).containsAnyOf("tablescan", "seq scan");
         assertThat(report.after().executionPlan().toUpperCase()).contains("IDX_TUNED_ACCT_STATUS_SENT");
 
         var history = benchmarkController.equipHistory("EQ-01-0001");
@@ -44,7 +44,7 @@ class SqlTuningBenchmarkTest {
         // Verify Spatial Full-Scan Haversine vs Indexed BBox + Haversine returns identical nearest sensors
         var spatialReport = benchmarkController.spatial(126.9780, 37.5665, 5000);
         assertThat(spatialReport.after().sampleIds()).isEqualTo(spatialReport.before().sampleIds());
-        assertThat(spatialReport.before().executionPlan().toLowerCase()).contains("tablescan");
+        assertThat(spatialReport.before().executionPlan().toLowerCase()).containsAnyOf("tablescan", "seq scan");
         assertThat(spatialReport.after().executionPlan().toUpperCase()).contains("IDX_SPATIAL_LON_LAT");
     }
 }

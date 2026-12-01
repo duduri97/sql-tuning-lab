@@ -78,6 +78,12 @@ public class SpatialIndexBenchmarkService {
                     batch.clear();
                 }
             }
+            try {
+                jdbcTemplate.execute("ANALYZE spatial_sensors_raw");
+                jdbcTemplate.execute("ANALYZE spatial_sensors_indexed");
+            } catch (Exception ignored) {
+                // Best-effort planner statistics refresh for PostgreSQL
+            }
         } finally {
             rwLock.writeLock().unlock();
         }

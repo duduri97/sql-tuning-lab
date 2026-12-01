@@ -39,6 +39,9 @@ public class PoolerIsolationLabService {
 
     private final DataSource mainDataSource;
     private final JdbcTemplate jdbcTemplate;
+    private final String configuredDbUrl;
+    private final String configuredDbUser;
+    private final String configuredDbPass;
     private final TransactionTemplate readCommittedTx;
     private final TransactionTemplate repeatableReadTx;
     private final TransactionTemplate requiresNewWriteTx;
@@ -48,9 +51,15 @@ public class PoolerIsolationLabService {
     public PoolerIsolationLabService(
             DataSource mainDataSource,
             JdbcTemplate jdbcTemplate,
-            PlatformTransactionManager txManager) {
+            PlatformTransactionManager txManager,
+            @org.springframework.beans.factory.annotation.Value("${spring.datasource.url:}") String configuredDbUrl,
+            @org.springframework.beans.factory.annotation.Value("${spring.datasource.username:sa}") String configuredDbUser,
+            @org.springframework.beans.factory.annotation.Value("${spring.datasource.password:}") String configuredDbPass) {
         this.mainDataSource = mainDataSource;
         this.jdbcTemplate = jdbcTemplate;
+        this.configuredDbUrl = configuredDbUrl;
+        this.configuredDbUser = configuredDbUser;
+        this.configuredDbPass = configuredDbPass;
 
         this.readCommittedTx = new TransactionTemplate(txManager);
         this.readCommittedTx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -114,13 +123,23 @@ public class PoolerIsolationLabService {
     }
 
     private int measureUnscopedPoolLeakage(int rounds) {
+        boolean postgres = configuredDbUrl != null && configuredDbUrl.startsWith("jdbc:postgresql:");
         HikariConfig cfg = new HikariConfig();
-        // Omit DB_CLOSE_DELAY=-1 and run SHUTDOWN before close so the ephemeral H2 DB is garbage-collected immediately
-        cfg.setJdbcUrl("jdbc:h2:mem:leak_sandbox_" + UUID.randomUUID().toString().replace("-", "") + ";MODE=PostgreSQL");
-        cfg.setUsername("sa");
-        cfg.setPassword("");
+        if (postgres) {
+            cfg.setJdbcUrl(configuredDbUrl);
+            cfg.setUsername(configuredDbUser);
+            cfg.setPassword(configuredDbPass);
+        } else {
+            cfg.setJdbcUrl("jdbc:h2:mem:leak_sandbox_" + UUID.randomUUID().toString().replace("-", "") + ";MODE=PostgreSQL");
+            cfg.setUsername("sa");
+            cfg.setPassword("");
+        }
         cfg.setMaximumPoolSize(1);
         cfg.setMinimumIdle(1);
+
+        String inspectSql = postgres
+                ? "SHOW transaction_isolation"
+                : "SELECT ISOLATION_LEVEL FROM INFORMATION_SCHEMA.SESSIONS WHERE SESSION_ID = SESSION_ID()";
 
         int leakedCount = 0;
         try (HikariDataSource sandboxPool = new HikariDataSource(cfg)) {
@@ -134,19 +153,20 @@ public class PoolerIsolationLabService {
             for (int i = 0; i < rounds; i++) {
                 try (Connection nextConn = sandboxPool.getConnection();
                      var stmt = nextConn.createStatement();
-                     var rs = stmt.executeQuery(
-                             "SELECT ISOLATION_LEVEL FROM INFORMATION_SCHEMA.SESSIONS WHERE SESSION_ID = SESSION_ID()")) {
+                     var rs = stmt.executeQuery(inspectSql)) {
                     if (rs.next() && "SERIALIZABLE".equalsIgnoreCase(rs.getString(1))) {
                         leakedCount++;
                     }
                 }
             }
 
-            try (Connection cleanupConn = sandboxPool.getConnection();
-                 var stmt = cleanupConn.createStatement()) {
-                stmt.execute("SHUTDOWN");
-            } catch (Exception ignored) {
-                // Expected as SHUTDOWN closes the underlying H2 session
+            if (!postgres) {
+                try (Connection cleanupConn = sandboxPool.getConnection();
+                     var stmt = cleanupConn.createStatement()) {
+                    stmt.execute("SHUTDOWN");
+                } catch (Exception ignored) {
+                    // Expected as SHUTDOWN closes the underlying H2 session
+                }
             }
         } catch (Exception ex) {
             throw new IllegalStateException("Sandbox pool leak simulation failed", ex);

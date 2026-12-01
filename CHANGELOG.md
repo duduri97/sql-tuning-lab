@@ -2,6 +2,12 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.4.0] - 2026-12-01
+
+### Added
+- **Dual-Engine CI Verification (H2 + PostgreSQL 16 Container)**: verifies `Seq Scan` vs `Index Scan` (`EXPLAIN` + `ANALYZE`), pessimistic/optimistic concurrency locks, 75% pruning, and pooler isolation safety (`SHOW transaction_isolation`) against a real PostgreSQL 16 service container in GitHub Actions.
+- **JaCoCo Test Coverage Reporting**, multi-stage `Dockerfile`, and `1.4.0` Maven artifact versioning.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added

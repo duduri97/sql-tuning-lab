@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml)
 
-대용량 이력 조회 **SQL 튜닝(`EXPLAIN` 실행 계획 비교 · Keyset 커서 · 2단계 공간 인덱스)**과 **동시 수정 제어(낙관적·비관적 락)**, 그리고 **커넥션 풀러 환경 트랜잭션 격리수준 안전 제어**를 합성 데이터로 재현·검증하는 Spring Boot 벤치마크 랩입니다.
+대용량 이력 조회 **SQL 튜닝(`EXPLAIN` 실행 계획 비교 · Keyset 커서 · 2단계 공간 인덱스)**과 **동시 수정 제어(낙관적·비관적 락)**, 그리고 **커넥션 풀러 환경 트랜잭션 격리수준 안전 제어**를 **H2 및 실제 PostgreSQL 16 컨테이너**에서 재현·검증하는 Spring Boot 벤치마크 랩입니다.
+
+![75% 로그 프루닝 및 SQL 벤치마크 연동 콘솔 프리뷰](docs/preview-v140-sqllab.png)
 
 ## 4-Repo 생태계 내 역할
 
