@@ -2,6 +2,12 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.2.0] - 2026-12-01
+
+### Added
+- **Keyset Cursor Pagination Benchmark** (`/api/v1/benchmark/pagination`): compares deep `OFFSET` scan against `O(log N)` `(sent_at, id) < (?, ?)` keyset seek with `ReadWriteLock` concurrency safety.
+- **Spatial Index Benchmark** (`SpatialIndexBenchmarkService` & `/api/v1/benchmark/spatial`): compares full-table trigonometric Haversine scan against two-stage composite bounding-box index (`idx_spatial_lon_lat`) + exact Haversine refinement.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added

@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * Reproducible SQL tuning lab comparing:
@@ -18,6 +20,7 @@ import java.util.Map;
 public class SqlBenchmarkService {
 
     private final JdbcTemplate jdbcTemplate;
+    private final ReadWriteLock rwLock = new ReentrantReadWriteLock();
 
     public SqlBenchmarkService(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -40,6 +43,16 @@ public class SqlBenchmarkService {
     ) {}
 
     public void initializeAndSeed(int totalRows) {
+        int boundedRows = Math.max(1_000, Math.min(totalRows, 200_000));
+        rwLock.writeLock().lock();
+        try {
+            initializeAndSeedInternal(boundedRows);
+        } finally {
+            rwLock.writeLock().unlock();
+        }
+    }
+
+    private void initializeAndSeedInternal(int totalRows) {
         jdbcTemplate.execute("DROP TABLE IF EXISTS billing_notices_raw");
         jdbcTemplate.execute("DROP TABLE IF EXISTS billing_notices_tuned");
 
@@ -61,6 +74,10 @@ public class SqlBenchmarkService {
         jdbcTemplate.execute("""
                 CREATE INDEX idx_tuned_acct_status_sent
                 ON billing_notices_tuned (account_no, status, sent_at DESC, id DESC)
+                """);
+        jdbcTemplate.execute("""
+                CREATE INDEX idx_tuned_status_sent_cursor
+                ON billing_notices_tuned (status, sent_at DESC, id DESC)
                 """);
 
         String[] statuses = {"SENT", "SENT", "SENT", "FAILED", "RETRY"};
@@ -91,6 +108,16 @@ public class SqlBenchmarkService {
     }
 
     public BenchmarkReport runComparison(String targetAccount, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        rwLock.readLock().lock();
+        try {
+            return runComparisonInternal(targetAccount, safeLimit);
+        } finally {
+            rwLock.readLock().unlock();
+        }
+    }
+
+    private BenchmarkReport runComparisonInternal(String targetAccount, int limit) {
         // BEFORE: No index + non-sargable LOWER(status) + function on billing_month
         String beforeSql = """
                 SELECT id, account_no, billing_month, status, amount, sent_at
@@ -125,6 +152,81 @@ public class SqlBenchmarkService {
         double speedup = after.elapsedMs() > 0 ? Math.round((before.elapsedMs() / after.elapsedMs()) * 10.0) / 10.0 : 1.0;
 
         return new BenchmarkReport(totalRows == null ? 0 : totalRows, targetAccount, before, after, speedup);
+    }
+
+    /**
+     * Benchmarks deep OFFSET pagination vs O(log N) Keyset Cursor pagination on (status, sent_at DESC, id DESC).
+     */
+    public BenchmarkReport runKeysetPaginationComparison(int deepOffset, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        rwLock.readLock().lock();
+        try {
+            Integer sentCountObj = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM billing_notices_tuned WHERE status = 'SENT'", Integer.class);
+            int sentCount = sentCountObj == null ? 0 : sentCountObj;
+            if (sentCount <= safeLimit) {
+                throw new IllegalStateException("Insufficient seeded rows for pagination benchmark; seed rows first.");
+            }
+            int safeOffset = Math.max(1, Math.min(deepOffset, sentCount - safeLimit));
+
+            Map<String, Object> anchor = jdbcTemplate.queryForMap("""
+                    SELECT id, sent_at
+                    FROM billing_notices_tuned
+                    WHERE status = 'SENT'
+                    ORDER BY sent_at DESC, id DESC
+                    LIMIT 1 OFFSET ?
+                    """, safeOffset - 1);
+
+            long cursorId = ((Number) (anchor.get("ID") != null ? anchor.get("ID") : anchor.get("id"))).longValue();
+            Timestamp cursorSentAt = (Timestamp) (anchor.get("SENT_AT") != null ? anchor.get("SENT_AT") : anchor.get("sent_at"));
+
+            String offsetSql = """
+                    SELECT id, account_no, billing_month, status, amount, sent_at
+                    FROM billing_notices_tuned
+                    WHERE status = 'SENT'
+                    ORDER BY sent_at DESC, id DESC
+                    LIMIT ? OFFSET ?
+                    """;
+
+            String keysetSql = """
+                    SELECT id, account_no, billing_month, status, amount, sent_at
+                    FROM billing_notices_tuned
+                    WHERE status = 'SENT'
+                      AND (sent_at < ? OR (sent_at = ? AND id < ?))
+                    ORDER BY sent_at DESC, id DESC
+                    LIMIT ?
+                    """;
+
+            jdbcTemplate.queryForList(offsetSql, safeLimit, safeOffset);
+            jdbcTemplate.queryForList(keysetSql, cursorSentAt, cursorSentAt, cursorId, safeLimit);
+
+            QueryResult before = measureVarArgs("BEFORE (Deep OFFSET " + safeOffset + ")", offsetSql, 5, safeLimit, safeOffset);
+            QueryResult after = measureVarArgs("AFTER (Keyset Cursor Seek)", keysetSql, 5, cursorSentAt, cursorSentAt, cursorId, safeLimit);
+
+            Integer totalRows = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM billing_notices_tuned", Integer.class);
+            double speedup = after.elapsedMs() > 0 ? Math.round((before.elapsedMs() / after.elapsedMs()) * 10.0) / 10.0 : 1.0;
+            return new BenchmarkReport(totalRows == null ? 0 : totalRows, "STATUS=SENT@offset=" + safeOffset, before, after, speedup);
+        } finally {
+            rwLock.readLock().unlock();
+        }
+    }
+
+    private QueryResult measureVarArgs(String label, String sql, int iterations, Object... args) {
+        List<Map<String, Object>> planRows = jdbcTemplate.queryForList("EXPLAIN " + sql, args);
+        StringBuilder sb = new StringBuilder();
+        for (Map<String, Object> row : planRows) {
+            row.values().forEach(v -> sb.append(v).append("\n"));
+        }
+        List<Map<String, Object>> rows = List.of();
+        long start = System.nanoTime();
+        for (int i = 0; i < iterations; i++) {
+            rows = jdbcTemplate.queryForList(sql, args);
+        }
+        double avgMs = Math.round(((System.nanoTime() - start) / 1_000_000.0 / iterations) * 1000.0) / 1000.0;
+        List<Long> ids = rows.stream()
+                .map(r -> ((Number) (r.get("ID") != null ? r.get("ID") : r.get("id"))).longValue())
+                .toList();
+        return new QueryResult(label, rows.size(), avgMs, sb.toString().trim(), ids);
     }
 
     public int countTunedRows() {

@@ -1,5 +1,6 @@
 package io.github.duduri97.sqltuning.billing;
 
+import io.github.duduri97.sqltuning.spatial.SpatialIndexBenchmarkService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
@@ -11,12 +12,15 @@ public class BenchmarkController {
 
     private final SqlBenchmarkService benchmarkService;
     private final ConcurrencyControlService concurrencyService;
+    private final SpatialIndexBenchmarkService spatialBenchmarkService;
 
     public BenchmarkController(
             SqlBenchmarkService benchmarkService,
-            ConcurrencyControlService concurrencyService) {
+            ConcurrencyControlService concurrencyService,
+            SpatialIndexBenchmarkService spatialBenchmarkService) {
         this.benchmarkService = benchmarkService;
         this.concurrencyService = concurrencyService;
+        this.spatialBenchmarkService = spatialBenchmarkService;
     }
 
     @GetMapping("/health")
@@ -30,8 +34,9 @@ public class BenchmarkController {
 
     @PostMapping("/seed")
     public Map<String, Object> seed(@RequestParam(defaultValue = "50000") int rows) {
-        benchmarkService.initializeAndSeed(rows);
-        return Map.of("seededRows", rows, "status", "SEEDED");
+        int bounded = Math.max(1_000, Math.min(rows, 200_000));
+        benchmarkService.initializeAndSeed(bounded);
+        return Map.of("seededRows", bounded, "status", "SEEDED");
     }
 
     @GetMapping("/run")
@@ -39,6 +44,21 @@ public class BenchmarkController {
             @RequestParam(defaultValue = "ACC-00001") String accountNo,
             @RequestParam(defaultValue = "20") int limit) {
         return benchmarkService.runComparison(accountNo, limit);
+    }
+
+    @GetMapping("/pagination")
+    public SqlBenchmarkService.BenchmarkReport pagination(
+            @RequestParam(defaultValue = "12000") int deepOffset,
+            @RequestParam(defaultValue = "20") int limit) {
+        return benchmarkService.runKeysetPaginationComparison(deepOffset, limit);
+    }
+
+    @GetMapping("/spatial")
+    public SqlBenchmarkService.BenchmarkReport spatial(
+            @RequestParam(defaultValue = "126.9780") double lon,
+            @RequestParam(defaultValue = "37.5665") double lat,
+            @RequestParam(defaultValue = "3000") double radiusMeters) {
+        return spatialBenchmarkService.runRadiusBenchmark(lon, lat, radiusMeters);
     }
 
     /**

@@ -40,3 +40,5 @@ flowchart LR
 | `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
 | `GET` | `/api/v1/benchmark/run?accountNo=ACC-00001&limit=20` | 상세 실행 계획(`EXPLAIN`) 포함 벤치마크 리포트 |
 | `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **원본 적재 → 다차원 롤업 선집계 → 75% 노이즈 상세 행 프루닝** 시뮬레이션 |
+| `GET` | `/api/v1/benchmark/pagination?deepOffset=12000&limit=20` | **Deep `OFFSET` vs Keyset Cursor `(sent_at, id) < (?, ?)`** 실행 계획 및 응답시간 비교 |
+| `GET` | `/api/v1/benchmark/spatial?lon=126.9780&lat=37.5665&radiusMeters=3000` | **전체 좌표 Haversine 스캔 vs 2단계 BBox 공간 인덱스(`idx_spatial_lon_lat`)** 비교 |
