@@ -1,5 +1,6 @@
 package io.github.duduri97.sqltuning.billing;
 
+import io.github.duduri97.sqltuning.archive.BrinVsBtreeIndexLabService;
 import io.github.duduri97.sqltuning.archive.DistributedBatchLockService;
 import io.github.duduri97.sqltuning.archive.HotColdHybridCombinerService;
 import io.github.duduri97.sqltuning.archive.PartitionPruningLabService;
@@ -21,6 +22,7 @@ public class BenchmarkController {
     private final HotColdHybridCombinerService hybridCombinerService;
     private final DistributedBatchLockService batchLockService;
     private final PartitionPruningLabService partitionPruningService;
+    private final BrinVsBtreeIndexLabService brinVsBtreeService;
 
     public BenchmarkController(
             SqlBenchmarkService benchmarkService,
@@ -29,7 +31,8 @@ public class BenchmarkController {
             PoolerIsolationLabService isolationLabService,
             HotColdHybridCombinerService hybridCombinerService,
             DistributedBatchLockService batchLockService,
-            PartitionPruningLabService partitionPruningService) {
+            PartitionPruningLabService partitionPruningService,
+            BrinVsBtreeIndexLabService brinVsBtreeService) {
         this.benchmarkService = benchmarkService;
         this.concurrencyService = concurrencyService;
         this.spatialBenchmarkService = spatialBenchmarkService;
@@ -37,6 +40,7 @@ public class BenchmarkController {
         this.hybridCombinerService = hybridCombinerService;
         this.batchLockService = batchLockService;
         this.partitionPruningService = partitionPruningService;
+        this.brinVsBtreeService = brinVsBtreeService;
     }
 
     @GetMapping("/health")
@@ -147,8 +151,14 @@ public class BenchmarkController {
         );
     }
 
+    @PostMapping("/brin-vs-btree")
+    public BrinVsBtreeIndexLabService.BrinVsBtreeReport runBrinVsBtreeBenchmark(
+            @RequestParam(defaultValue = "20000") int rows) {
+        return brinVsBtreeService.runBenchmark(rows);
+    }
+
     private String mapEquipToAccount(String equipId) {
-        int bucket = (Math.abs(equipId.hashCode()) % 500) + 1;
+        int bucket = Math.floorMod(equipId.hashCode(), 500) + 1;
         return String.format("ACC-%05d", bucket);
     }
 }

@@ -2,6 +2,11 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.7.0] - 2026-12-02
+
+### Added
+- **PostgreSQL 16 `BRIN` vs `B-Tree` Time-Series Index Footprint & Scan Lab** (`BrinVsBtreeIndexLabService`, `POST /api/v1/benchmark/brin-vs-btree`): benchmarks native `USING brin (recorded_at) WITH (pages_per_range = 32)` vs B-Tree (`pg_relation_size` showing `>90-99%` index footprint reduction on correlated append-only telemetry) with deterministic H2 block-range summary fallback, and hardens equipment account hashing with `Math.floorMod`.
+
 ## [1.6.0] - 2026-12-02
 
 ### Added
