@@ -62,4 +62,19 @@ class HybridCombinerAndAdvisoryLockTest {
         assertThat(lateArrival.outcome()).isEqualTo("SKIPPED_ALREADY_COMPLETED");
         assertThat(recoveredRuns.get()).isEqualTo(1);
     }
+
+    @Test
+    void verifiesMonthlyRangePartitionPruningAndZeroBloatPartitionDetachRetention() {
+        var report = benchmarkController.partitioning(600);
+
+        assertThat(report.seededMonths()).isEqualTo(12);
+        assertThat(report.totalSeededRows()).isEqualTo(7_200);
+        assertThat(report.targetMonthRowCount()).isEqualTo(600);
+        assertThat(report.singlePartitionPruned()).isTrue();
+
+        // Bulk DELETE leaves physical table space unreclaimed (>= before), whereas DETACH + DROP reclaims ~25% immediately
+        assertThat(report.monolithicBytesAfterDelete()).isGreaterThanOrEqualTo(report.monolithicBytesBeforeDelete());
+        assertThat(report.partitionedBytesAfterDrop()).isLessThan(report.partitionedBytesBeforeDrop());
+        assertThat(report.partitionedSpaceReclaimedPercent()).isBetween(20.0, 30.0);
+    }
 }

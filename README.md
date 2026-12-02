@@ -44,6 +44,7 @@ flowchart LR
 | `GET` | `/api/v1/benchmark/isolation?rounds=16` | **커넥션 풀 세션 격리수준 오염 재현 vs 트랜잭션 범위 안전 복원·스냅샷 검증 (`v1.3.0`)** |
 | `POST` | `/api/v1/benchmark/hybrid-combiner?events=12000` | **Hot(인메모리 세대 버퍼) + Cold(DB 롤업) 무중복·무누락 선형화 결합 검증 (`v1.5.0`)** |
 | `POST` | `/api/v1/benchmark/advisory-lock?workers=8` | **PostgreSQL `pg_try_advisory_xact_lock` 다중 WAS 배치 단일 실행(`1 Winner`) 검증 (`v1.5.0`)** |
+| `POST` | `/api/v1/benchmark/partitioning?rowsPerMonth=1000` | **PostgreSQL 16 월별 `PARTITION BY RANGE` 파티션 프루닝 및 `DELETE`(Dead Tuple 팽창) vs `DETACH/DROP PARTITION`(즉시 용량 회수) 비교 (`v1.6.0`)** |
 | `GET` | `/api/v1/benchmark/equip-history?equipId=EQ-01-0001` | 설비별 대용량 이력 조회 속도 및 누적 ACK 상태 조회 |
 | `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
 | `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **다차원 롤업 선집계 + 75% 상세 행 프루닝** 시뮬레이션 |

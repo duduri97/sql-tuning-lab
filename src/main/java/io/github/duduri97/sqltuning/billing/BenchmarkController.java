@@ -2,6 +2,7 @@ package io.github.duduri97.sqltuning.billing;
 
 import io.github.duduri97.sqltuning.archive.DistributedBatchLockService;
 import io.github.duduri97.sqltuning.archive.HotColdHybridCombinerService;
+import io.github.duduri97.sqltuning.archive.PartitionPruningLabService;
 import io.github.duduri97.sqltuning.isolation.PoolerIsolationLabService;
 import io.github.duduri97.sqltuning.spatial.SpatialIndexBenchmarkService;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +20,7 @@ public class BenchmarkController {
     private final PoolerIsolationLabService isolationLabService;
     private final HotColdHybridCombinerService hybridCombinerService;
     private final DistributedBatchLockService batchLockService;
+    private final PartitionPruningLabService partitionPruningService;
 
     public BenchmarkController(
             SqlBenchmarkService benchmarkService,
@@ -26,13 +28,15 @@ public class BenchmarkController {
             SpatialIndexBenchmarkService spatialBenchmarkService,
             PoolerIsolationLabService isolationLabService,
             HotColdHybridCombinerService hybridCombinerService,
-            DistributedBatchLockService batchLockService) {
+            DistributedBatchLockService batchLockService,
+            PartitionPruningLabService partitionPruningService) {
         this.benchmarkService = benchmarkService;
         this.concurrencyService = concurrencyService;
         this.spatialBenchmarkService = spatialBenchmarkService;
         this.isolationLabService = isolationLabService;
         this.hybridCombinerService = hybridCombinerService;
         this.batchLockService = batchLockService;
+        this.partitionPruningService = partitionPruningService;
     }
 
     @GetMapping("/health")
@@ -90,6 +94,12 @@ public class BenchmarkController {
             @RequestParam(defaultValue = "DAILY_ROLLUP_BACKFILL") String jobName,
             @RequestParam(defaultValue = "8") int workers) {
         return batchLockService.simulateMultiInstanceContention(jobName, workers);
+    }
+
+    @PostMapping("/partitioning")
+    public PartitionPruningLabService.PartitionPruningReport partitioning(
+            @RequestParam(defaultValue = "1000") int rowsPerMonth) {
+        return partitionPruningService.runMonthlyPartitionBenchmark(rowsPerMonth);
     }
 
     /**

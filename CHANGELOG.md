@@ -2,6 +2,11 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.6.0] - 2026-12-02
+
+### Added
+- **PostgreSQL 16 Declarative Monthly `PARTITION BY RANGE` Pruning & Zero-Bloat Retention Lab** (`PartitionPruningLabService`, `POST /api/v1/benchmark/partitioning`): verifies plan-time partition pruning (`1/12` monthly partition scanned) and demonstrates `0%` immediate physical byte reclamation after bulk `DELETE` versus `~25%` immediate `O(1)` reclamation via `ALTER TABLE ... DETACH PARTITION` + `DROP TABLE`.
+
 ## [1.5.0] - 2026-12-01
 
 ### Added
