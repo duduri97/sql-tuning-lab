@@ -2,6 +2,11 @@
 
 All notable changes to `sql-tuning-lab` will be documented in this file.
 
+## [1.8.0] - 2026-12-03
+
+### Added
+- **Partial Unique Index Distributed Lock + Stale-Lock Reaper + Writable CTE Lab** (`PartialIndexLockAndCteLabService`, `POST /api/v1/benchmark/partial-lock-cte`): enforces `1 Winner / (N-1) Skipped` multi-node batch exclusivity without Redis/Quartz using PostgreSQL partial unique indexes (`WHERE row_type='RUN' AND status='RUNNING'`) + `ON CONFLICT DO NOTHING`, reaps crashed `RUNNING` rows beyond TTL (`GREATEST(CURRENT_TIMESTAMP, started_at)`), and verifies single-round-trip Writable CTE atomic grant revocation + audit logging (`60/60` exact match).
+
 ## [1.7.0] - 2026-12-02
 
 ### Added

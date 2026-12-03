@@ -3,6 +3,7 @@ package io.github.duduri97.sqltuning.billing;
 import io.github.duduri97.sqltuning.archive.BrinVsBtreeIndexLabService;
 import io.github.duduri97.sqltuning.archive.DistributedBatchLockService;
 import io.github.duduri97.sqltuning.archive.HotColdHybridCombinerService;
+import io.github.duduri97.sqltuning.archive.PartialIndexLockAndCteLabService;
 import io.github.duduri97.sqltuning.archive.PartitionPruningLabService;
 import io.github.duduri97.sqltuning.isolation.PoolerIsolationLabService;
 import io.github.duduri97.sqltuning.spatial.SpatialIndexBenchmarkService;
@@ -23,6 +24,7 @@ public class BenchmarkController {
     private final DistributedBatchLockService batchLockService;
     private final PartitionPruningLabService partitionPruningService;
     private final BrinVsBtreeIndexLabService brinVsBtreeService;
+    private final PartialIndexLockAndCteLabService partialLockCteService;
 
     public BenchmarkController(
             SqlBenchmarkService benchmarkService,
@@ -32,7 +34,8 @@ public class BenchmarkController {
             HotColdHybridCombinerService hybridCombinerService,
             DistributedBatchLockService batchLockService,
             PartitionPruningLabService partitionPruningService,
-            BrinVsBtreeIndexLabService brinVsBtreeService) {
+            BrinVsBtreeIndexLabService brinVsBtreeService,
+            PartialIndexLockAndCteLabService partialLockCteService) {
         this.benchmarkService = benchmarkService;
         this.concurrencyService = concurrencyService;
         this.spatialBenchmarkService = spatialBenchmarkService;
@@ -41,6 +44,7 @@ public class BenchmarkController {
         this.batchLockService = batchLockService;
         this.partitionPruningService = partitionPruningService;
         this.brinVsBtreeService = brinVsBtreeService;
+        this.partialLockCteService = partialLockCteService;
     }
 
     @GetMapping("/health")
@@ -155,6 +159,12 @@ public class BenchmarkController {
     public BrinVsBtreeIndexLabService.BrinVsBtreeReport runBrinVsBtreeBenchmark(
             @RequestParam(defaultValue = "20000") int rows) {
         return brinVsBtreeService.runBenchmark(rows);
+    }
+
+    @PostMapping("/partial-lock-cte")
+    public PartialIndexLockAndCteLabService.PartialLockAndCteReport runPartialLockAndCteBenchmark(
+            @RequestParam(defaultValue = "8") int nodes) {
+        return partialLockCteService.runBenchmark(nodes);
     }
 
     private String mapEquipToAccount(String equipId) {
