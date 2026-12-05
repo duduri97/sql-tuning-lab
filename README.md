@@ -18,9 +18,9 @@ flowchart LR
 ## 핵심 설계 포인트
 
 1. **SQL 튜닝 & Keyset 커서 & 공간 인덱스**: 조건 컬럼 함수 가공(`LOWER`, `SUBSTRING`) 제거 및 복합 인덱스 전환, `Deep OFFSET` 대비 `(sent_at, id) < (?, ?)` 커서 페이징, 2단계 BBox 공간 인덱스(`idx_spatial_lon_lat`)를 `EXPLAIN` 실행 계획으로 검증합니다.
-2. **커넥션 풀러 격리수준 오염 방지 (`v1.3.0`)**: 네이티브 세션 SQL(`SET SESSION CHARACTERISTICS ...`)이 `HikariProxyConnection`의 `DIRTY_BIT_ISOLATION` 추적을 우회해 후속 요청을 오염시키는 현상을 격리 재현하고, 트랜잭션 범위 격리(`TransactionTemplate`)로 롤백 포함 오염 **0건** 및 `REPEATABLE_READ` 스냅샷 일관성을 검증합니다.
+2. **커넥션 풀러 격리수준 오염 방지**: 네이티브 세션 SQL(`SET SESSION CHARACTERISTICS ...`)이 `HikariProxyConnection`의 `DIRTY_BIT_ISOLATION` 추적을 우회해 후속 요청을 오염시키는 현상을 격리 재현하고, 트랜잭션 범위 격리(`TransactionTemplate`)로 롤백 포함 오염 **0건** 및 `REPEATABLE_READ` 스냅샷 일관성을 검증합니다.
 3. **동시 수정 제어 (Lost Update 방지)**: 비관적 락(`SELECT ... FOR UPDATE`)과 낙관적 락(`@Version` + `TransactionTemplate` 재시도)으로 멀티스레드 알람 ACK 갱신 손실 0건을 보장합니다.
-4. **Hot+Cold 무누락 `Watermark Combiner` & PostgreSQL Advisory Lock (`v1.5.0`)**: 세대(`generation`) 불변 버퍼 스왑과 워터마크 단일 트랜잭션 갱신으로 멀티스레드 적재·플러시 경합 중에도 **이중 합산 `0건`·누락 `0건`**을 보장하고, `pg_try_advisory_xact_lock` 트랜잭션 범위 분산 락으로 다중 WAS 배치 중복 실행(`1 Winner / N-1 Skipped`)과 커넥션 풀 락 누수를 동시에 차단합니다.
+4. **Hot+Cold 무누락 `Watermark Combiner` & PostgreSQL Advisory Lock**: 세대(`generation`) 불변 버퍼 스왑과 워터마크 단일 트랜잭션 갱신으로 멀티스레드 적재·플러시 경합 중에도 **이중 합산 `0건`·누락 `0건`**을 보장하고, `pg_try_advisory_xact_lock` 트랜잭션 범위 분산 락으로 다중 WAS 배치 중복 실행(`1 Winner / N-1 Skipped`)과 커넥션 풀 락 누수를 동시에 차단합니다.
 5. **75% 상세 로그 프루닝 아카이버**: 단일 트랜잭션 내 다차원 롤업 선집계 후 노이즈 상세 행 75%를 즉시 삭제합니다.
 
 ## 빠른 실행
@@ -41,10 +41,10 @@ flowchart LR
 | `GET` | `/api/v1/benchmark/run?accountNo=ACC-00001&limit=20` | Full Scan vs 복합 인덱스 실행 계획(`EXPLAIN`) 벤치마크 |
 | `GET` | `/api/v1/benchmark/pagination?deepOffset=12000&limit=20` | **Deep `OFFSET` vs Keyset Cursor `(sent_at, id) < (?, ?)`** 비교 |
 | `GET` | `/api/v1/benchmark/spatial?lon=126.9780&lat=37.5665&radiusMeters=3000` | **전체 좌표 Haversine 스캔 vs 2단계 BBox 공간 인덱스(`idx_spatial_lon_lat`)** 비교 |
-| `GET` | `/api/v1/benchmark/isolation?rounds=16` | **커넥션 풀 세션 격리수준 오염 재현 vs 트랜잭션 범위 안전 복원·스냅샷 검증 (`v1.3.0`)** |
-| `POST` | `/api/v1/benchmark/hybrid-combiner?events=12000` | **Hot(인메모리 세대 버퍼) + Cold(DB 롤업) 무중복·무누락 선형화 결합 검증 (`v1.5.0`)** |
-| `POST` | `/api/v1/benchmark/advisory-lock?workers=8` | **PostgreSQL `pg_try_advisory_xact_lock` 다중 WAS 배치 단일 실행(`1 Winner`) 검증 (`v1.5.0`)** |
-| `POST` | `/api/v1/benchmark/partitioning?rowsPerMonth=1000` | **PostgreSQL 16 월별 `PARTITION BY RANGE` 파티션 프루닝 및 `DELETE`(Dead Tuple 팽창) vs `DETACH/DROP PARTITION`(즉시 용량 회수) 비교 (`v1.6.0`)** |
+| `GET` | `/api/v1/benchmark/isolation?rounds=16` | **커넥션 풀 세션 격리수준 오염 재현 vs 트랜잭션 범위 안전 복원·스냅샷 검증** |
+| `POST` | `/api/v1/benchmark/hybrid-combiner?events=12000` | **Hot(인메모리 세대 버퍼) + Cold(DB 롤업) 무중복·무누락 선형화 결합 검증** |
+| `POST` | `/api/v1/benchmark/advisory-lock?workers=8` | **PostgreSQL `pg_try_advisory_xact_lock` 다중 WAS 배치 단일 실행(`1 Winner`) 검증** |
+| `POST` | `/api/v1/benchmark/partitioning?rowsPerMonth=1000` | **PostgreSQL 16 월별 `PARTITION BY RANGE` 파티션 프루닝 및 `DELETE`(Dead Tuple 팽창) vs `DETACH/DROP PARTITION`(즉시 용량 회수) 비교** |
 | `GET` | `/api/v1/benchmark/equip-history?equipId=EQ-01-0001` | 설비별 대용량 이력 조회 속도 및 누적 ACK 상태 조회 |
 | `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
 | `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **다차원 롤업 선집계 + 75% 상세 행 프루닝** 시뮬레이션 |
