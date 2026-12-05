@@ -6,6 +6,12 @@
 
 ![75% 로그 프루닝 및 SQL 벤치마크 연동 콘솔 프리뷰](docs/preview-v140-sqllab.png)
 
+## 만든 배경
+
+- **실무 문제:** 실무에서 Oracle 실행 계획을 분석해 발송 이력 조회를 18.6초에서 0.02초로 줄인 경험이 있습니다. 같은 문제는 데이터가 쌓일수록 다시 생깁니다.
+- **이 저장소에서 한 것:** 함수 가공 조건 제거·복합 인덱스·Keyset 페이징·락 제어를 PostgreSQL 16 컨테이너에서 재현하고 실행 계획으로 전후를 비교했습니다.
+- **실무와의 연결:** 회사 데이터 없이 합성 데이터로 같은 유형의 병목을 만들고, 개선 효과를 테스트와 CI로 다시 확인할 수 있게 했습니다.
+
 ## 4-Repo 생태계 내 역할
 
 단독 벤치마크 실행은 물론, [realtime-3d-twin](https://github.com/duduri97/realtime-3d-twin) · [spatial-openapi-sdk](https://github.com/duduri97/spatial-openapi-sdk)와 함께 실행하면 **3D 관제 화면에서 클릭한 알람 설비의 대용량 이력 조회 속도(Full Scan vs Composite Index) 비교, 75% 로그 프루닝 시뮬레이션 및 동시 알람 조치(ACK) 락 제어 백엔드**로 동작합니다.
