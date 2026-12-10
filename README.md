@@ -2,7 +2,24 @@
 
 [![CI](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml)
 
-대용량 이력 조회 **SQL 튜닝(`EXPLAIN` 실행 계획 비교 · Keyset 커서 · 2단계 공간 인덱스)**과 **동시 수정 제어(낙관적·비관적 락)**, 그리고 **커넥션 풀러 환경 트랜잭션 격리수준 안전 제어**를 **H2 및 실제 PostgreSQL 16 컨테이너**에서 재현·검증하는 Spring Boot 벤치마크 랩입니다.
+대용량 발송 이력 조회의 실행 계획을 비교하고, 페이지네이션과 동시 수정 처리를 재현하는 Spring Boot 실험실입니다.
+
+## 발송 이력 조회의 실행 계획 비교
+
+계정 1개의 발송 이력에서 가장 최근 20건을 가져오는 예제입니다. PostgreSQL 16.16에서 합성 데이터 3만 건을 만들어 두 쿼리를 실행했습니다. 두 쿼리 모두 같은 ID 20개를 같은 순서로 반환했습니다.
+
+| 조회 방식 | 실행 계획 | 실행 중 로컬 버퍼 히트 |
+| --- | --- | ---: |
+| 상태와 청구월 컬럼에 함수를 적용하고 기본 키만 사용 | `Seq Scan → Sort → Limit` | 281 |
+| 상태는 동등 조건, 날짜는 범위 조건으로 조회하고 복합 인덱스 사용 | `Index Scan → Limit` | 23 |
+
+복합 인덱스는 `(account_no, status, sent_at DESC, id DESC)` 순서입니다. 계정과 상태로 범위를 좁히고, 인덱스 순서로 최신 결과를 읽어 별도 정렬 없이 20건에서 멈췄습니다. 두 방식은 조건과 인덱스를 함께 바꾼 비교입니다. 버퍼 수치는 해당 실행의 관측값입니다.
+
+PostgreSQL 16에서 SQL 파일을 실행하면 데이터 생성부터 결과 대조와 `EXPLAIN (ANALYZE, BUFFERS)` 출력까지 확인할 수 있습니다. 임시 테이블을 사용하고 종료 시 롤백합니다. [재현 SQL](docs/compare-billing-query-plans.sql)
+
+```sh
+psql -d "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/compare-billing-query-plans.sql
+```
 
 ![75% 로그 프루닝 및 SQL 벤치마크 연동 콘솔 프리뷰](docs/preview-v140-sqllab.png)
 
