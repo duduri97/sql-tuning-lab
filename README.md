@@ -75,3 +75,4 @@ flowchart LR
 | `GET` | `/api/v1/benchmark/equip-history?equipId=EQ-01-0001` | 설비별 대용량 이력 조회 속도 및 누적 ACK 상태 조회 |
 | `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
 | `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **다차원 롤업 선집계 + 75% 상세 행 프루닝** 시뮬레이션 |
+| `Service` | `StagingQualityGateService` (`v2.4.0`, `16/16` JUnit) | **스테이징 품질 게이트(`TMP → SERVICE` 원자 승격)**: Dry-Run 규칙 평가(결측·중복·한국 좌표 이탈·`CWE-1236`), 임계치 미달 시 `BLOCKED_BY_QUALITY_GATE` Fail-Closed 차단, 사전 스냅샷 기반 원클릭 롤백 |
