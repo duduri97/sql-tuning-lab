@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>io.github.duduri97</groupId>
 	<artifactId>sql-tuning-lab</artifactId>
-	<version>1.8.0</version>
+	<version>2.3.0</version>
 	<name>sql-tuning-lab</name>
 	<description>High-volume SQL tuning, Keyset cursor, Spatial BBox index, 75% log pruning, and Pooler isolation lab</description>
 	<url/>
