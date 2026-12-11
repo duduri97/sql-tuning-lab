@@ -46,7 +46,9 @@ flowchart LR
 2. **커넥션 풀러 격리수준 오염 방지**: 네이티브 세션 SQL(`SET SESSION CHARACTERISTICS ...`)이 `HikariProxyConnection`의 `DIRTY_BIT_ISOLATION` 추적을 우회해 후속 요청을 오염시키는 현상을 격리 재현하고, 트랜잭션 범위 격리(`TransactionTemplate`)로 롤백 포함 오염 **0건** 및 `REPEATABLE_READ` 스냅샷 일관성을 검증합니다.
 3. **동시 수정 제어 (Lost Update 방지)**: 비관적 락(`SELECT ... FOR UPDATE`)과 낙관적 락(`@Version` + `TransactionTemplate` 재시도)으로 멀티스레드 알람 ACK 갱신 손실 0건을 보장합니다.
 4. **Hot+Cold 무누락 `Watermark Combiner` & PostgreSQL Advisory Lock**: 세대(`generation`) 불변 버퍼 스왑과 워터마크 단일 트랜잭션 갱신으로 멀티스레드 적재·플러시 경합 중에도 **이중 합산 `0건`·누락 `0건`**을 보장하고, `pg_try_advisory_xact_lock` 트랜잭션 범위 분산 락으로 다중 WAS 배치 중복 실행(`1 Winner / N-1 Skipped`)과 커넥션 풀 락 누수를 동시에 차단합니다.
-5. **75% 상세 로그 프루닝 아카이버**: 단일 트랜잭션 내 다차원 롤업 선집계 후 노이즈 상세 행 75%를 즉시 삭제합니다.
+5. **75% 상세 로그 프루닝 & 폭주 대응 `10m→5s` 재귀 이분할 아카이버 (`v2.3`)**: 단일 트랜잭션 다차원 롤업 선집계 + 75% 프루닝에 더해, 분당 6,000건 폭주 시 조회 상한(`2,000건`) 선제 감지로 `10m → 1m → 5s` 재귀 이분할 무타임아웃 수집 및 Zero-DDL 누락 지표 자동 백필을 구현했습니다.
+6. **Zero-Redis Partial Unique Index 분산 락 & 단일 Writable-CTE 불변 차단 원장 (`v1.8~v2.3`)**: `WHERE status = 'RUNNING'` / `WHERE status = 'OPEN'` Partial Unique Index로 `1 Winner / 7 Skip` 상호배제와 로그인 실패 증가·잠금 전환·불변 감사 원장 기록을 단일 PostgreSQL Writable CTE로 원자 처리합니다.
+7. **시계열 `BRIN` vs `B-Tree` (`90~99%` 절감) · HikariCP×PgBouncer 풀 진단 · 5단계 무중단 마이그레이션 (`v1.7~v2.3`)**: Little's Law 기반 다중 서비스 풀 포화 임계 계산과 `precheck→backup→migrate→verify→rollback` SQL 계약 테스트를 포함합니다 (`14/14` JUnit + PostgreSQL 16 CI).
 
 ## 빠른 실행
 
