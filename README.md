@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml)
 
-대용량 발송 이력 조회의 실행 계획을 비교하고, 페이지네이션과 동시 수정 처리를 재현하는 Spring Boot 실험실입니다.
+대용량 발송 이력 조회의 실행 계획을 비교하고, 파티셔닝·시계열 `BRIN` 인덱싱·Zero-Redis 분산 락·버스트 대응 `10m→5s` 재귀 이분할 아카이버·단일 `Writable CTE` 불변 차단 원장·`HikariCP × PgBouncer` 풀 병목 진단·5단계 무중단 마이그레이션 계약 테스트를 재현하는 Spring Boot 실험실입니다.
+
+> **English TL;DR**: PostgreSQL 16 & Spring Boot 4 performance/concurrency lab — `Seq Scan → Index Scan` (`281 → 23` buffers), `PARTITION BY RANGE` + `DETACH`, `BRIN` (`90–99%` smaller), Zero-Redis Partial Unique Index distributed lock (`1 Winner / 7 Skip`), adaptive `10m→5s` burst log bisection archiver, single Writable-CTE immutable block ledger, and `HikariCP x PgBouncer` pool saturation diagnostics.
 
 ## 발송 이력 조회의 실행 계획 비교
 
