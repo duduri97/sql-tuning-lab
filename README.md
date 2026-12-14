@@ -1,10 +1,16 @@
-# sql-tuning-lab
+# sql-tuning-lab (`v2.4.0`)
 
 [![CI](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/duduri97/sql-tuning-lab/actions/workflows/ci.yml)
+[![JUnit 16/16 H2 + PG16](https://img.shields.io/badge/Tests-16%2F16_JUnit_(H2_%2B_PostgreSQL_16)-10b981)](https://github.com/duduri97/sql-tuning-lab/actions)
+[![Open in GitHub Codespaces](https://img.shields.io/badge/Codespaces-1--Click_Run-0ea5e9?logo=github)](https://codespaces.new/duduri97/sql-tuning-lab)
 
-대용량 발송 이력 조회의 실행 계획을 비교하고, 파티셔닝·시계열 `BRIN` 인덱싱·Zero-Redis 분산 락·버스트 대응 `10m→5s` 재귀 이분할 아카이버·단일 `Writable CTE` 불변 차단 원장·`HikariCP × PgBouncer` 풀 병목 진단·5단계 무중단 마이그레이션 계약 테스트를 재현하는 Spring Boot 실험실입니다.
+> **Ecosystem Navigation**: [🌐 Tool Hub (`duduri97.github.io`)](https://duduri97.github.io/?from=github) · [🧊 `realtime-3d-twin`](https://github.com/duduri97/realtime-3d-twin) · [🛡️ `spatial-openapi-sdk`](https://github.com/duduri97/spatial-openapi-sdk) · [**⚡ `sql-tuning-lab`**](https://github.com/duduri97/sql-tuning-lab) · [🗺️ `spatial-data-qa`](https://github.com/duduri97/spatial-data-qa) · [👤 Profile](https://github.com/duduri97)
+>
+> **Try Companion Zero-Upload Browser Tools**: [📈 PostgreSQL `EXPLAIN ANALYZE` Visualizer (`ko`/`en`)](https://duduri97.github.io/tools/explain-analyzer/?from=github) · [⚙️ HikariCP × PgBouncer Pool Calculator (`ko`/`en`)](https://duduri97.github.io/tools/hikaricp-calculator/?from=github)
 
-> **English TL;DR**: PostgreSQL 16 & Spring Boot 4 performance/concurrency lab — `Seq Scan → Index Scan` (`281 → 23` buffers), `PARTITION BY RANGE` + `DETACH`, `BRIN` (`90–99%` smaller), Zero-Redis Partial Unique Index distributed lock (`1 Winner / 7 Skip`), adaptive `10m→5s` burst log bisection archiver, single Writable-CTE immutable block ledger, and `HikariCP x PgBouncer` pool saturation diagnostics.
+대용량 발송 이력 조회의 실행 계획을 비교하고, 파티셔닝·시계열 `BRIN` 인덱싱·Zero-Redis 분산 락·버스트 대응 `10m→5s` 재귀 이분할 아카이버·단일 `Writable CTE` 불변 차단 원장·`TMP → SERVICE` 스테이징 품질 게이트·`HikariCP × PgBouncer` 풀 병목 진단을 재현하는 Spring Boot + PostgreSQL 16 실험실입니다.
+
+> **English TL;DR**: PostgreSQL 16 & Spring Boot 4 performance/concurrency lab — `Seq Scan → Index Scan` (`281 → 23` buffers), `PARTITION BY RANGE` + `DETACH`, `BRIN` (`90–99%` smaller than B-Tree), Zero-Redis Partial Unique Index distributed lock (`1 Winner / 7 Skip`), **`TMP → SERVICE` Staging Quality Gate (Dry-Run trial + Fail-Closed block + atomic snapshot rollback)**, adaptive `10m→5s` burst log bisection archiver, single Writable-CTE immutable block ledger, and `HikariCP x PgBouncer` pool saturation diagnostics (`16/16` JUnit in PG16 CI).
 
 ## 발송 이력 조회의 실행 계획 비교
 
@@ -48,7 +54,38 @@ flowchart LR
 4. **Hot+Cold 무누락 `Watermark Combiner` & PostgreSQL Advisory Lock**: 세대(`generation`) 불변 버퍼 스왑과 워터마크 단일 트랜잭션 갱신으로 멀티스레드 적재·플러시 경합 중에도 **이중 합산 `0건`·누락 `0건`**을 보장하고, `pg_try_advisory_xact_lock` 트랜잭션 범위 분산 락으로 다중 WAS 배치 중복 실행(`1 Winner / N-1 Skipped`)과 커넥션 풀 락 누수를 동시에 차단합니다.
 5. **75% 상세 로그 프루닝 & 폭주 대응 `10m→5s` 재귀 이분할 아카이버 (`v2.3`)**: 단일 트랜잭션 다차원 롤업 선집계 + 75% 프루닝에 더해, 분당 6,000건 폭주 시 조회 상한(`2,000건`) 선제 감지로 `10m → 1m → 5s` 재귀 이분할 무타임아웃 수집 및 Zero-DDL 누락 지표 자동 백필을 구현했습니다.
 6. **Zero-Redis Partial Unique Index 분산 락 & 단일 Writable-CTE 불변 차단 원장 (`v1.8~v2.3`)**: `WHERE status = 'RUNNING'` / `WHERE status = 'OPEN'` Partial Unique Index로 `1 Winner / 7 Skip` 상호배제와 로그인 실패 증가·잠금 전환·불변 감사 원장 기록을 단일 PostgreSQL Writable CTE로 원자 처리합니다.
-7. **시계열 `BRIN` vs `B-Tree` (`90~99%` 절감) · HikariCP×PgBouncer 풀 진단 · 5단계 무중단 마이그레이션 (`v1.7~v2.3`)**: Little's Law 기반 다중 서비스 풀 포화 임계 계산과 `precheck→backup→migrate→verify→rollback` SQL 계약 테스트를 포함합니다 (`14/14` JUnit + PostgreSQL 16 CI).
+7. **시계열 `BRIN` vs `B-Tree` (`90~99%` 절감) · HikariCP×PgBouncer 풀 진단 · 5단계 무중단 마이그레이션 (`v1.7~v2.3`)**: Little's Law 기반 다중 서비스 풀 포화 임계 계산과 `precheck→backup→migrate→verify→rollback` SQL 계약 테스트를 포함합니다.
+8. **스테이징 품질 게이트 (`TMP → SERVICE` 원자 승격, `v2.4.0`)**: 외부 배치를 `stg_spatial_load_tmp`에 적재한 뒤 부수효과 없는 Dry-Run 규칙 평가(결측·중복·한국 WGS84 이탈·`CWE-1236` 수식 주입)를 거쳐 임계치 미달 시 `BLOCKED_BY_QUALITY_GATE`로 승격을 원천 차단하고, 통과 시 사전 스냅샷 백업 + 단일 트랜잭션 원자 스왑 및 롤백을 수행합니다 (`16/16` JUnit + PostgreSQL 16 CI).
+
+## 🔬 SQL & 아키텍처 Deep-Dive 스니펫
+
+### A. 단일 PostgreSQL Writable-CTE 원자적 계정 잠금 & 불변 차단 원장 (`AtomicLockLedgerService`)
+별도 애플리케이션 락이나 2번의 왕복 쿼리 없이, **실패 횟수 증가 → 임계치 도달 시 `LOCKED` 전환 → `Partial Unique Index (WHERE status = 'OPEN')` 기반 중복 없는 감사 원장 적재**를 단일 SQL 문으로 원자 처리합니다.
+
+```sql
+WITH bumped AS (
+    UPDATE sec_account_state
+    SET failed_attempts = failed_attempts + 1,
+        status = CASE WHEN failed_attempts + 1 >= 5 THEN 'LOCKED' ELSE status END
+    WHERE account_id = :accountId
+    RETURNING account_id, failed_attempts, status
+)
+INSERT INTO sec_block_ledger (account_id, block_type, status)
+SELECT account_id, 'BRUTE_FORCE', 'OPEN'
+FROM bumped
+WHERE status = 'LOCKED'
+ON CONFLICT (account_id, block_type) WHERE status = 'OPEN' DO NOTHING;
+```
+
+### B. `TMP → SERVICE` 스테이징 품질 게이트 흐름 (`StagingQualityGateService`)
+
+```mermaid
+flowchart LR
+    TMP["stg_spatial_load_tmp (Candidate Batch)"] --> Trial["Dry-Run Quality Trial (100-pt Score & CWE-1236)"]
+    Trial -->|"Score < 90 or Duplicate"| Block["BLOCKED_BY_QUALITY_GATE (Production Untouched)"]
+    Trial -->|"Score >= 90"| Snap["Snapshot Current srv_spatial_catalog"]
+    Snap --> Swap["Single-Tx Atomic TMP -> SERVICE Swap & Rollback Ready"]
+```
 
 ## 빠른 실행
 

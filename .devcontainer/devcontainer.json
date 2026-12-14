@@ -1,0 +1,12 @@
+{
+  "name": "sql-tuning-lab (Java 21)",
+  "image": "mcr.microsoft.com/devcontainers/java:1-21-bullseye",
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "21",
+      "installMaven": "true"
+    }
+  },
+  "forwardPorts": [8081],
+  "postCreateCommand": "./mvnw test"
+}
