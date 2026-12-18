@@ -4,11 +4,10 @@
 [![JUnit 16/16 H2 + PG16](https://img.shields.io/badge/Tests-16%2F16_JUnit_(H2_%2B_PostgreSQL_16)-10b981)](https://github.com/duduri97/sql-tuning-lab/actions)
 [![Open in GitHub Codespaces](https://img.shields.io/badge/Codespaces-1--Click_Run-0ea5e9?logo=github)](https://codespaces.new/duduri97/sql-tuning-lab)
 
-> **Ecosystem Navigation**: [🌐 Tool Hub (`duduri97.github.io`)](https://duduri97.github.io/?from=github) · [🧊 `realtime-3d-twin`](https://github.com/duduri97/realtime-3d-twin) · [🛡️ `spatial-openapi-sdk`](https://github.com/duduri97/spatial-openapi-sdk) · [**⚡ `sql-tuning-lab`**](https://github.com/duduri97/sql-tuning-lab) · [🗺️ `spatial-data-qa`](https://github.com/duduri97/spatial-data-qa) · [👤 Profile](https://github.com/duduri97)
->
-> **Try Companion Zero-Upload Browser Tools**: [📈 PostgreSQL `EXPLAIN ANALYZE` Visualizer (`ko`/`en`)](https://duduri97.github.io/tools/explain-analyzer/?from=github) · [⚙️ HikariCP × PgBouncer Pool Calculator (`ko`/`en`)](https://duduri97.github.io/tools/hikaricp-calculator/?from=github)
+**대용량 발송 이력 조회 병목과 동시성 문제를 PostgreSQL 16 · Spring Boot로 재현하고, 실행 계획으로 전후를 비교하는 실험실입니다.** 실무에서 Oracle 조회를 18.6초에서 0.02초로 줄인 방식을 합성 데이터로 다시 확인합니다.
 
-대용량 발송 이력 조회의 실행 계획을 비교하고, 파티셔닝·시계열 `BRIN` 인덱싱·Zero-Redis 분산 락·버스트 대응 `10m→5s` 재귀 이분할 아카이버·단일 `Writable CTE` 불변 차단 원장·`TMP → SERVICE` 스테이징 품질 게이트·`HikariCP × PgBouncer` 풀 병목 진단을 재현하는 Spring Boot + PostgreSQL 16 실험실입니다.
+- **결과:** `Seq Scan → Index Scan` (버퍼 `281 → 23`) · `BRIN` 인덱스 크기 B-Tree 대비 `90~99%` 절감 · 분산 락 `1 Winner / 7 Skip` · JUnit `16/16` (H2 + PostgreSQL 16)
+- **바로 보기:** [실행 계획 비교 재현 SQL](docs/compare-billing-query-plans.sql) · [Codespaces로 바로 실행](https://codespaces.new/duduri97/sql-tuning-lab) · [EXPLAIN ANALYZE 시각화 도구](https://duduri97.github.io/tools/explain-analyzer/?from=github)
 
 > **English TL;DR**: PostgreSQL 16 & Spring Boot 4 performance/concurrency lab — `Seq Scan → Index Scan` (`281 → 23` buffers), `PARTITION BY RANGE` + `DETACH`, `BRIN` (`90–99%` smaller than B-Tree), Zero-Redis Partial Unique Index distributed lock (`1 Winner / 7 Skip`), **`TMP → SERVICE` Staging Quality Gate (Dry-Run trial + Fail-Closed block + atomic snapshot rollback)**, adaptive `10m→5s` burst log bisection archiver, single Writable-CTE immutable block ledger, and `HikariCP x PgBouncer` pool saturation diagnostics (`16/16` JUnit in PG16 CI).
 
@@ -113,3 +112,9 @@ flowchart LR
 | `POST` | `/api/v1/benchmark/ack?equipId=EQ-01-0001&mode=PESSIMISTIC` | 비관적/낙관적 락 기반 알람 조치(ACK) 카운트 증가 |
 | `POST` | `/api/v1/log-archive/simulate?rows=20000` | 단일 트랜잭션 **다차원 롤업 선집계 + 75% 상세 행 프루닝** 시뮬레이션 |
 | `Service` | `StagingQualityGateService` (`v2.4.0`, `16/16` JUnit) | **스테이징 품질 게이트(`TMP → SERVICE` 원자 승격)**: Dry-Run 규칙 평가(결측·중복·한국 좌표 이탈·`CWE-1236`), 임계치 미달 시 `BLOCKED_BY_QUALITY_GATE` Fail-Closed 차단, 사전 스냅샷 기반 원클릭 롤백 |
+
+## 관련 저장소·도구
+
+> **Ecosystem Navigation**: [🌐 Tool Hub (`duduri97.github.io`)](https://duduri97.github.io/?from=github) · [🧊 `realtime-3d-twin`](https://github.com/duduri97/realtime-3d-twin) · [🛡️ `spatial-openapi-sdk`](https://github.com/duduri97/spatial-openapi-sdk) · [**⚡ `sql-tuning-lab`**](https://github.com/duduri97/sql-tuning-lab) · [🗺️ `spatial-data-qa`](https://github.com/duduri97/spatial-data-qa) · [👤 Profile](https://github.com/duduri97)
+>
+> **Try Companion Zero-Upload Browser Tools**: [📈 PostgreSQL `EXPLAIN ANALYZE` Visualizer (`ko`/`en`)](https://duduri97.github.io/tools/explain-analyzer/?from=github) · [⚙️ HikariCP × PgBouncer Pool Calculator (`ko`/`en`)](https://duduri97.github.io/tools/hikaricp-calculator/?from=github)
